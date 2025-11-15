@@ -1,0 +1,45 @@
+{
+  "name": "aegis-ai-builder",
+  "version": "1.0.0",
+  "description": "AI agent that builds full-stack dApps from natural language",
+  "type": "commonjs",
+  "main": "dist/cli.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "dev": "ts-node src/cli.ts",
+    "clean": "rm -rf dist generated-dapps",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "bin": {
+    "aegis": "./dist/cli.js"
+  },
+  "dependencies": {
+    "axios": "^1.13.2",
+    "cors": "^2.8.5",
+    "dkg.js": "^6.1.2",
+    "dotenv": "^17.2.3",
+    "ethers": "^6.15.0",
+    "express": "^5.1.0",
+    "handlebars": "^4.7.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/handlebars": "^4.1.0",
+    "@types/node": "^20.0.0"
+  },
+  "keywords": [
+    "ai",
+    "dapp",
+    "blockchain",
+    "code-generation",
+    "web3",
+    "origintrail",
+    "polkadot"
+  ],
+  "author": "Aegis AI Builder",
+  "license": "MIT"
+}

@@ -1,0 +1,28 @@
+{
+  "name": "trustsystem",
+  "version": "1.0.0",
+  "description": "A general dApp for utility built with Aegis AI Builder",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "deploy:testnet": "node scripts/deploy.js",
+    "build": "echo 'Build complete'",
+    "test": "echo 'No tests yet'"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "cors": "^2.8.0",
+    "dotenv": "^16.0.0",
+    "@origintrail/dkg-client": "^5.6.0"
+  },
+  "keywords": [
+    "dapp",
+    "general",
+    "aegis-generated",
+    "web3",
+    "dkg"
+  ],
+  "author": "Aegis AI Builder",
+  "license": "MIT"
+}

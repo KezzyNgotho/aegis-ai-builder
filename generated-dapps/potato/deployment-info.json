@@ -1,0 +1,7 @@
+{
+  "projectPath": "C:\\Users\\kezie\\Desktop\\AI\\aegis-ai-builder\\generated-dapps\\potato",
+  "network": "testnet",
+  "deployedAt": "2025-11-15T12:46:06.192Z",
+  "status": "ready_for_deployment",
+  "instructions": "\n        To deploy your dApp:\n        1. cd C:\\Users\\kezie\\Desktop\\AI\\aegis-ai-builder\\generated-dapps\\potato\n        2. npm install\n        3. npm run deploy:testnet\n        \n        Your dApp includes REAL DKG integration for verifiable data!\n      "
+}

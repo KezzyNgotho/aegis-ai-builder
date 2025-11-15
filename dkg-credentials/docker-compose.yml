@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  dkg-node:
+    image: origintrail/ot-node:latest
+    container_name: aegis-dkg-node
+    ports:
+      - "8900:8900"
+      - "5278:5278"
+    environment:
+      - NODE_ENV=testnet
+      - OPERATOR_WALLET_PRIVATE_KEY=0x33f7d27a1ad13ab5603e931167a87ed4854b75192ab17ff7cc86085209459c9c
+      - BLOCKCHAIN=otp
+      - OTP_RPC_URL=https://rpc-testnet.origin-trail.network
+      - NODE_WALLET=0x7695bA61CcDA3169383398cedE725afa449B6656
+      - LOG_LEVEL=debug
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
