@@ -1,24 +1,31 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RealDKGService = void 0;
-const dkg_js_1 = require("dkg.js");
 const dotenv_1 = require("dotenv");
 (0, dotenv_1.config)();
+// @ts-ignore - We'll handle types via declaration file
+const dkg_js_1 = require("dkg.js");
 class RealDKGService {
     constructor() {
         this.isConnected = false;
         try {
-            this.dkg = new dkg_js_1.DKG({
-                endpoint: process.env.DKG_ENDPOINT || 'https://dkg-testnet.origin-trail.network',
-                blockchain: process.env.DKG_PUBLIC_KEY ? {
+            const blockchainConfig = process.env.DKG_PUBLIC_KEY && process.env.DKG_PRIVATE_KEY
+                ? {
                     name: 'otp',
                     publicKey: process.env.DKG_PUBLIC_KEY,
                     privateKey: process.env.DKG_PRIVATE_KEY
-                } : undefined,
+                }
+                : undefined;
+            this.dkg = new dkg_js_1.DKG({
+                endpoint: process.env.DKG_ENDPOINT || 'https://dkg-testnet.origin-trail.network',
+                blockchain: blockchainConfig,
                 maxNumberOfRetries: 3,
                 logLevel: 'error'
             });
-            this.testConnection();
+            // Test connection asynchronously
+            this.testConnection().catch(() => {
+                this.isConnected = false;
+            });
         }
         catch (error) {
             console.log('❌ DKG Client initialization failed:', error.message);
@@ -35,54 +42,6 @@ class RealDKGService {
         catch (error) {
             console.log('⚠️  DKG Connection: PUBLIC MODE (credentials not needed for testnet queries)');
             this.isConnected = false;
-        }
-    }
-    // ... rest of your methods remain exactly the same
-    async publishAsset(asset, options = {}) {
-        try {
-            console.log('📝 Publishing to REAL DKG...');
-            // Ensure asset has required fields
-            const completeAsset = {
-                '@context': 'https://schema.org',
-                '@type': 'CreativeWork',
-                id: `aegis-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                dateCreated: new Date().toISOString(),
-                datePublished: new Date().toISOString(),
-                ...asset
-            };
-            const publishOptions = {
-                visibility: 'public',
-                tokenAmount: '0', // Start with 0 tokens for testing
-                ...options
-            };
-            console.log('🔗 Connecting to DKG network...');
-            const result = await this.dkg.asset.create(completeAsset, publishOptions);
-            console.log('✅ SUCCESS: Published to REAL DKG!');
-            console.log('   UAL:', result.UAL);
-            console.log('   Asset ID:', result.assetId);
-            if (result.transactionHash) {
-                console.log('   Transaction:', result.transactionHash);
-            }
-            return {
-                success: true,
-                UAL: result.UAL,
-                assetId: result.assetId,
-                transactionHash: result.transactionHash,
-                timestamp: new Date().toISOString(),
-                asset: completeAsset
-            };
-        }
-        catch (error) {
-            console.log('❌ DKG Publishing Failed:', error.message);
-            // Fallback: Return simulation data but indicate failure
-            return {
-                success: false,
-                error: error.message,
-                UAL: `sim:${asset.id || 'asset'}:${Date.now()}`,
-                assetId: `sim-asset-${Date.now()}`,
-                timestamp: new Date().toISOString(),
-                fallback: true
-            };
         }
     }
     async publishAsset(asset, options = {}) {

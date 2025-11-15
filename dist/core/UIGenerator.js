@@ -242,6 +242,7 @@ class UIGenerator {
                     },
                     {
                         type: 'button-group',
+                        props: {},
                         id: 'verification-buttons',
                         children: [
                             {
@@ -404,7 +405,7 @@ class UIGenerator {
             const titleMatch = prompt.match(/"([^"]+)"/) || prompt.match(/'([^']+)'/);
             if (titleMatch) {
                 const newTitle = titleMatch[1];
-                const header = newSpec.components.find(c => c.type === 'header');
+                const header = newSpec.components.find((c) => c.type === 'header');
                 if (header) {
                     header.props.title = newTitle;
                 }

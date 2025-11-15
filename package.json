@@ -9,7 +9,13 @@
     "start": "node dist/cli.js",
     "dev": "ts-node src/cli.ts",
     "clean": "rm -rf dist generated-dapps",
-    "test": "echo \"No tests yet\" && exit 0"
+    "test": "echo \"No tests yet\" && exit 0",
+    "test:analyzer": "ts-node src/test_analyzer.ts",
+    "test:generator": "ts-node src/test_generator.ts",
+    "web:dev": "cd src/web-interface && npm run dev",
+    "web:server": "node dist/web-interface/server.js",
+    "web:server:dev": "tsx src/web-interface/server.ts",
+    "web:build": "cd src/web-interface && npm run build"
   },
   "bin": {
     "aegis": "./dist/cli.js"
@@ -29,7 +35,8 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/handlebars": "^4.1.0",
-    "@types/node": "^20.0.0"
+    "@types/node": "^20.0.0",
+    "tsx": "^4.20.6"
   },
   "keywords": [
     "ai",

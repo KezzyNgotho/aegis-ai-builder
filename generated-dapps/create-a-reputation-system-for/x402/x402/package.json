@@ -1,0 +1,15 @@
+{
+  "name": "create-a-reputation-system-for-x402",
+  "version": "1.0.0",
+  "description": "x402 payment integration for premium features",
+  "type": "module",
+  "main": "paymentService.js",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "ethers": "^6.15.0",
+    "express": "^4.18.0",
+    "dotenv": "^16.0.0"
+  }
+}

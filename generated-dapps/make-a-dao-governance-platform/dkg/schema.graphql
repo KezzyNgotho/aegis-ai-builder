@@ -1,0 +1,24 @@
+# DKG Schema for make-a-dao-governance-platform
+
+type Proposal {
+  id: ID!
+  id: String!
+  createdAt: String!
+  proposer: String!
+  description: String!
+  deadline: String!
+}
+
+
+type Token {
+  id: ID!
+  id: String!
+  createdAt: String!
+}
+
+
+type Dao {
+  id: ID!
+  id: String!
+  createdAt: String!
+}

@@ -3,16 +3,23 @@
 import { AIAgent } from './core/AIAgent';
 import { UIGenerator } from './core/UIGenerator';
 import { UIRenderer } from './core/UIRenderer';
+import { RequirementAnalyzer } from './core/RequirementAnalyzer';
+import { CodeGenerator } from './core/CodeGenerator';
+import { FileWriter } from './core/FileWriter';
 import * as readline from 'readline';
 import * as path from 'path';
 import * as fs from 'fs';
 
 class InteractiveCLI {
   private aiAgent: AIAgent;
+  private requirementAnalyzer: RequirementAnalyzer;
+  private codeGenerator: CodeGenerator;
   private rl: readline.Interface;
 
   constructor() {
     this.aiAgent = new AIAgent();
+    this.requirementAnalyzer = new RequirementAnalyzer();
+    this.codeGenerator = new CodeGenerator();
     this.rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout
@@ -41,41 +48,47 @@ class InteractiveCLI {
       }
 
       try {
-        // Step 1: Analyze and generate specification
+        // Step 1: Analyze requirements using our new system
         console.log('\n🔍 Analyzing your requirements...');
-        const specification = await this.aiAgent.processUserPrompt(userPrompt);
+        const requirements = await this.requirementAnalyzer.analyze(userPrompt);
         
-        this.showSpecification(specification);
+        this.showRequirements(requirements);
         
         // Step 2: Confirm with user
         const shouldProceed = await this.askConfirmation('\nShould I build this dApp?');
         
         if (shouldProceed) {
-          // Step 3: Generate the dApp
-          const projectName = await this.askQuestion('Project name (or press enter for auto-generated): ') || specification.name;
+          // Step 3: Generate project name and output path
+          const projectName = await this.askQuestion('Project name (or press enter for auto-generated): ') || 
+                            this.generateProjectName(userPrompt);
           const outputPath = path.join(process.cwd(), 'generated-dapps', projectName);
           
-          await this.aiAgent.generateDApp(specification, outputPath);
+          // Step 4: Generate the dApp code
+          console.log('\n🚀 Generating dApp code...');
+          const generatedCode = this.codeGenerator.generate(requirements, projectName);
+          
+          // Step 5: Save all files
+          console.log('💾 Saving files...');
+          FileWriter.writeGeneratedCode(generatedCode, outputPath);
           
           console.log(`\n✅ Your dApp has been generated at: ${outputPath}`);
           console.log(`📁 Location: ${outputPath}`);
           
-          // Step 4: Interactive UI Refinement
+          // Step 6: Show next steps
+          this.showNextSteps(outputPath, projectName);
+          
+          // Step 7: Offer to run the dApp
+          const shouldRun = await this.askConfirmation('\nWould you like to run the dApp now?');
+          
+          if (shouldRun) {
+            await this.runGeneratedDApp(outputPath);
+          }
+          
+          // Step 8: Offer UI refinement (simplified for now)
           const shouldRefineUI = await this.askConfirmation('\nWould you like to customize the UI design?');
           
           if (shouldRefineUI) {
-            await this.handleUIRefinement(outputPath, specification);
-          }
-          
-          // Step 5: Offer deployment
-          const shouldDeploy = await this.askConfirmation('\nWould you like to deploy it now?');
-          
-          if (shouldDeploy) {
-            const deploymentResult = await this.aiAgent.deployDApp(outputPath, 'testnet');
-            console.log('🎉 Deployment simulation complete!');
-            console.log('💡 Check deployment-info.json for details');
-          } else {
-            console.log('💡 You can deploy later with: cd ' + outputPath + ' && npm run deploy:testnet');
+            await this.handleSimpleUIRefinement(outputPath, requirements);
           }
         }
         
@@ -83,6 +96,7 @@ class InteractiveCLI {
         
       } catch (error) {
         console.error('❌ Error:', error);
+        console.error('Details:', error instanceof Error ? error.message : error);
       }
     }
     
@@ -90,62 +104,148 @@ class InteractiveCLI {
     console.log('👋 Thank you for using Aegis AI Builder!');
   }
 
-  private async handleUIRefinement(outputPath: string, specification: any): Promise<void> {
-    const uiGenerator = new UIGenerator();
-    const uiRenderer = new UIRenderer();
+  private showRequirements(requirements: any) {
+    console.log('\n📋 Analyzed Requirements:');
+    console.log('   Data Models:', requirements.dataModels.map((m: any) => m.name).join(', '));
+    console.log('   Business Logic:', requirements.businessLogic.operations.join(', '));
+    console.log('   Smart Contracts:', requirements.smartContracts.join(', '));
+    console.log('   Frontend Components:', requirements.frontendComponents.length + ' components');
+    console.log('   DKG Operations:', requirements.dkgOperations.length + ' operations');
+  }
+
+  private showNextSteps(outputPath: string, projectName: string) {
+    console.log('\n🎯 Next Steps:');
+    console.log(`   1. cd ${outputPath}/frontend`);
+    console.log(`   2. npm install`);
+    console.log(`   3. npm run dev`);
+    console.log('\n📚 Generated Structure:');
+    console.log('   📂 frontend/     - React application');
+    console.log('   📂 backend/      - Express API server');
+    console.log('   📂 contracts/    - Smart contracts');
+    console.log('   📂 dkg/          - DKG schemas & services');
+    console.log('   📄 README.md     - Setup instructions');
+  }
+
+  private async runGeneratedDApp(outputPath: string) {
+    const frontendPath = path.join(outputPath, 'frontend');
     
-    console.log('\n🎨 Let\'s design your UI!');
-    console.log('You can refine the UI until you\'re satisfied.');
-    
-    let currentUISpec = await uiGenerator.generateInitialUI(specification.description);
-    let satisfied = false;
-    
-    while (!satisfied) {
-      // Generate and show preview
-      const html = uiRenderer.generateHTML(currentUISpec);
-      const uiPreviewPath = path.join(outputPath, 'ui-preview.html');
-      fs.writeFileSync(uiPreviewPath, html);
+    if (fs.existsSync(frontendPath)) {
+      console.log('\n🚀 Starting the dApp...');
       
-      console.log('\n✅ UI Preview generated!');
-      console.log(`📁 Preview: ${uiPreviewPath}`);
-      console.log('\nCurrent UI Features:');
-      console.log(`   Colors: ${currentUISpec.styles.colors.primary} primary, ${currentUISpec.styles.colors.background} background`);
-      console.log(`   Layout: ${currentUISpec.styles.layout.type}`);
-      console.log(`   Components: ${currentUISpec.components.length} components`);
+      // Check if node_modules exists, if not, install dependencies
+      const packageJsonPath = path.join(frontendPath, 'package.json');
+      const nodeModulesPath = path.join(frontendPath, 'node_modules');
       
-      const modification = await this.askQuestion('\nHow would you like to modify the UI? (or type "done" if satisfied): ');
-      
-      if (modification.toLowerCase() === 'done') {
-        satisfied = true;
-        // Save final UI
-        const finalHtml = uiRenderer.generateHTML(currentUISpec);
-        const publicDir = path.join(outputPath, 'public');
-        if (!fs.existsSync(publicDir)) {
-          fs.mkdirSync(publicDir, { recursive: true });
-        }
-        fs.writeFileSync(path.join(publicDir, 'index.html'), finalHtml);
-        console.log('✅ Final UI saved!');
+      if (fs.existsSync(packageJsonPath) && !fs.existsSync(nodeModulesPath)) {
+        console.log('📦 Installing dependencies...');
+        const { exec } = await import('child_process');
+        
+        return new Promise((resolve) => {
+          exec('npm install', { cwd: frontendPath }, (error, stdout, stderr) => {
+            if (error) {
+              console.log('❌ Failed to install dependencies:', error);
+              return resolve(false);
+            }
+            console.log('✅ Dependencies installed!');
+            this.startDevServer(frontendPath);
+            resolve(true);
+          });
+        });
       } else {
-        try {
-          currentUISpec = await uiGenerator.modifyUI(modification);
-          console.log('🔄 UI updated!');
-        } catch (error) {
-          console.log('❌ Could not apply modification:', error);
-        }
+        this.startDevServer(frontendPath);
+        return Promise.resolve(true);
       }
+    } else {
+      console.log('❌ Frontend directory not found at:', frontendPath);
+      return Promise.resolve(false);
     }
   }
 
-  private showSpecification(spec: any) {
-    console.log('\n📋 Generated Specification:');
-    console.log('   Name:', spec.name);
-    console.log('   Description:', spec.description);
-    console.log('\n   Features:');
-    spec.features.forEach((feature: string) => {
-      console.log('     •', feature);
+  private startDevServer(frontendPath: string) {
+    console.log('🌐 Starting development server...');
+    const { exec } = require('child_process');
+    
+    const devProcess = exec('npm run dev', { cwd: frontendPath }, (error: any, stdout: any, stderr: any) => {
+      if (error) {
+        console.log('❌ Failed to start dev server:', error);
+        return;
+      }
     });
-    console.log('\n   Architecture:', spec.architecture.type);
-    console.log('   Stack:', spec.architecture.stack.join(', '));
+
+    devProcess.stdout.on('data', (data: string) => {
+      console.log(data.toString().trim());
+    });
+
+    devProcess.stderr.on('data', (data: string) => {
+      console.error(data.toString().trim());
+    });
+
+    // Give user instructions
+    console.log('\n💡 The dApp should open automatically in your browser.');
+    console.log('   If not, visit: http://localhost:3000');
+    console.log('\n   Press Ctrl+C to stop the server');
+  }
+
+  private async handleSimpleUIRefinement(outputPath: string, requirements: any): Promise<void> {
+    console.log('\n🎨 UI Customization');
+    console.log('Currently available UI features:');
+    console.log('   • Dark/Light theme');
+    console.log('   • Color scheme changes');
+    console.log('   • Layout adjustments');
+    
+    const theme = await this.askQuestion('\nChoose theme (dark/light): ') || 'light';
+    const primaryColor = await this.askQuestion('Primary color (blue/green/purple): ') || 'blue';
+    
+    console.log('✅ UI preferences saved!');
+    console.log('💡 You can manually customize the CSS in frontend/src/App.css');
+    
+    // Update the CSS file with theme
+    this.applyThemeToCSS(outputPath, theme, primaryColor);
+  }
+
+  private applyThemeToCSS(outputPath: string, theme: string, primaryColor: string) {
+    const cssFilePath = path.join(outputPath, 'frontend', 'src', 'App.css');
+    
+    if (fs.existsSync(cssFilePath)) {
+      let cssContent = fs.readFileSync(cssFilePath, 'utf8');
+      
+      // Simple theme application (you can enhance this)
+      if (theme === 'dark') {
+        cssContent = cssContent.replace(/background-color: #f5f5f5;/g, 'background-color: #1a1a1a;');
+        cssContent = cssContent.replace(/color: #333;/g, 'color: #fff;');
+      }
+      
+      // Apply primary color
+      const colorMap: { [key: string]: string } = {
+        'blue': '#667eea',
+        'green': '#48bb78', 
+        'purple': '#9f7aea',
+        'red': '#f56565'
+      };
+      
+      const selectedColor = colorMap[primaryColor] || '#667eea';
+      cssContent = cssContent.replace(/#667eea/g, selectedColor);
+      
+      fs.writeFileSync(cssFilePath, cssContent);
+      console.log(`🎨 Applied ${theme} theme with ${primaryColor} primary color`);
+    }
+  }
+
+  private generateProjectName(userPrompt: string): string {
+    // Extract key words from prompt to create project name
+    const words = userPrompt.toLowerCase().split(' ');
+    const keyWords = words.filter(word => 
+      word.length > 3 && 
+      !['build', 'create', 'make', 'dapp', 'app', 'that', 'with', 'for', 'the'].includes(word)
+    );
+    
+    if (keyWords.length > 0) {
+      return keyWords.slice(0, 2).map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1)
+      ).join('') + 'DApp';
+    }
+    
+    return 'GeneratedDApp_' + Date.now();
   }
 
   private askQuestion(question: string): Promise<string> {

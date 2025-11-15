@@ -1,0 +1,42 @@
+# DKG Schema for NewsVerificationApp
+
+type User {
+  id: ID!
+  id: String!
+  createdAt: String!
+  address: String!
+  reputation: Float
+}
+
+
+type Article {
+  id: ID!
+  id: String!
+  createdAt: String!
+  content: String!
+  author: String!
+  title: String!
+}
+
+
+type New {
+  id: ID!
+  id: String!
+  createdAt: String!
+  content: String!
+  author: String!
+  title: String!
+  source: String
+  category: String
+}
+
+
+type Vote {
+  id: ID!
+  id: String!
+  createdAt: String!
+  voter: String!
+  targetId: String!
+  choice: Boolean!
+  stakeAmount: Float
+}

@@ -4,6 +4,7 @@ config();
 // @ts-ignore - We'll handle types via declaration file
 import { DKG } from 'dkg.js';
 
+
 export interface DKGAsset {
   '@context'?: string;
   '@type'?: string; 

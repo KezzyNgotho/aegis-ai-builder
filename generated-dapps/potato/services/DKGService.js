@@ -1,27 +1,29 @@
-// Real DKG Service for generated dApp
-import { DKGClient } from '@origintrail/dkg-client';
+import pkg from 'dkg.js';
+const { DKG } = pkg;
 
-export class RealDKGService {
-  private dkg;
-
+export class ReaDKGService {
   constructor() {
-    this.dkg = new DKGClient({
-      endpoint: process.env.DKG_ENDPOINT || 'https://dkg-testnet.origin-trail.network',
-      maxNumberOfRetries: 3
-    });
-  }
-
-  async publishAsset(asset, options = {}) {
+    this.dkg = null;
+    this.isConnected = false;
+    
     try {
-      const result = await this.dkg.asset.create(asset, {
-        visibility: 'public',
-        ...options
+      this.dkg = new DKG({
+        endpoint: process.env.DKG_ENDPOINT || 'https://dkg-testnet.origin-trail.network',
+        blockchain: process.env.DKG_PUBLIC_KEY ? {
+          name: 'otp', 
+          publicKey: process.env.DKG_PUBLIC_KEY,
+          privateKey: process.env.DKG_PRIVATE_KEY
+        } : undefined,
+        maxNumberOfRetries: 3,
+        logLevel: 'error'
       });
-      return { success: true, ...result };
+      this.testConnection();
     } catch (error) {
-      return { success: false, error: error.message };
+      console.log('DKG Client initialization failed:', error.message);
+      this.isConnected = false;
     }
   }
+
 
   async queryAssets(query) {
     try {

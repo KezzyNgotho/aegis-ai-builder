@@ -1,0 +1,17 @@
+# DKG Schema for create-a-reputation-system-for
+
+type Content {
+  id: ID!
+  id: String!
+  createdAt: String!
+}
+
+
+type Reputation {
+  id: ID!
+  id: String!
+  createdAt: String!
+  user: String!
+  score: Float!
+  earnedFrom: String
+}

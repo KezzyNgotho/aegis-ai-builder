@@ -1,202 +1,186 @@
-import { SpecificationParser } from './SpecificationParser';
-import { TemplateSelector } from './TemplateSelector';
+import { RequirementAnalyzer } from './RequirementAnalyzer';
 import { CodeGenerator } from './CodeGenerator';
-
-export interface UserPrompt {
-  id: string;
-  text: string;
-  timestamp: Date;
-  complexity: 'simple' | 'medium' | 'complex';
-}
-
-
-export interface DAppSpecification {
-    name: string;
-    description: string;
-    features: string[];
-    components: {
-      frontend: string[];
-      backend: string[];
-      smartContracts: string[];
-      integrations: string[];
-    };
-    architecture: {
-      type: string;
-      stack: string[];
-      deployment: string[];
-    };
-    // Add these new properties
-    needsAuth?: boolean;
-    needsDatabase?: boolean;
-    needsPayments?: boolean;
-    needsExternalApi?: boolean;
-    generatedFrom?: string;
-  }
+import { SpecificationParser } from './SpecificationParser';
+import { ChatMessage } from './ChatStorage';
 
 export class AIAgent {
-  private specParser: SpecificationParser;
-  private templateSelector: TemplateSelector;
-  private codeGenerator: CodeGenerator;
-
-  constructor() {
-    this.specParser = new SpecificationParser();
-    this.templateSelector = new TemplateSelector();
-    this.codeGenerator = new CodeGenerator();
+  /**
+   * Process a user message and generate a response based on conversation context
+   */
+  async processMessage(
+    userPrompt: string, 
+    projectName: string,
+    conversationHistory: ChatMessage[] = []
+  ): Promise<{ response: string; shouldGenerate?: boolean; projectData?: any }> {
+    // Analyze the user's intent
+    const intent = this.analyzeIntent(userPrompt, conversationHistory);
+    
+    // If user wants to generate/modify a dApp
+    if (intent.type === 'generate' || intent.type === 'modify') {
+      return await this.generateDApp(userPrompt, projectName, conversationHistory);
+    }
+    
+    // If user is asking a question
+    if (intent.type === 'question') {
+      return {
+        response: this.answerQuestion(userPrompt, conversationHistory)
+      };
+    }
+    
+    // Default: acknowledge and ask for clarification
+    return {
+      response: "I'm here to help you build dApps on OriginTrail! Would you like me to generate a new dApp, modify an existing one, or answer a question?"
+    };
   }
 
-  async processUserPrompt(userPrompt: string): Promise<DAppSpecification> {
-    console.log('🤖 AI Agent analyzing your request...');
+  /**
+   * Generate dApp based on user prompt and conversation context
+   */
+  async generateDApp(
+    userPrompt: string, 
+    projectName: string,
+    conversationHistory: ChatMessage[] = []
+  ) {
+    // Build context from conversation history
+    const context = this.buildContext(userPrompt, conversationHistory);
     
-    // Step 1: Understand user intent
-    const intent = await this.analyzeIntent(userPrompt);
+    console.log('🔍 Parsing specification with context...');
+    const specParser = new SpecificationParser();
+    const specification = specParser.parse(context);
     
-    // Step 2: Extract requirements
-    const requirements = await this.extractRequirements(userPrompt, intent);
+    console.log('🔍 Analyzing requirements...');
+    const analyzer = new RequirementAnalyzer();
+    const requirements = await analyzer.analyze(context);
     
-    // Step 3: Generate specification
-    const specification = await this.generateSpecification(requirements);
+    console.log('🚀 Generating code...');
+    const generator = new CodeGenerator();
+    const generatedCode = generator.generate(requirements, projectName, specification);
     
-    return specification;
+    const projectData = { 
+      requirements, 
+      specification,
+      generatedCode 
+    };
+    
+    // Generate a conversational response
+    const response = this.generateResponse(requirements, specification);
+    
+    return {
+      response,
+      shouldGenerate: true,
+      projectData
+    };
   }
 
-  async generateDApp(specification: DAppSpecification, outputPath: string): Promise<string> {
-    console.log('🏗️  Generating your dApp...');
-    
-    // Generate project structure
-    await this.codeGenerator.generateProject(specification, outputPath);
-    
-    return outputPath;
-  }
-
-  async deployDApp(projectPath: string, network: string = 'testnet'): Promise<any> {
-    console.log(`🚀 Deploying to ${network}...`);
-    
-    // This would handle the actual deployment
-    const deploymentResult = await this.codeGenerator.deployProject(projectPath, network);
-    
-    return deploymentResult;
-  }
-
-  private async analyzeIntent(prompt: string): Promise<any> {
-    // Simple intent analysis
+  /**
+   * Analyze user intent from prompt and conversation history
+   */
+  private analyzeIntent(prompt: string, history: ChatMessage[]): { type: 'generate' | 'modify' | 'question' | 'other' } {
     const promptLower = prompt.toLowerCase();
     
-    if (promptLower.includes('staking') || promptLower.includes('token') || promptLower.includes('defi')) {
-      return { type: 'defi', category: 'staking' };
-    } else if (promptLower.includes('nft') || promptLower.includes('collection')) {
-      return { type: 'nft', category: 'marketplace' };
-    } else if (promptLower.includes('vote') || promptLower.includes('governance') || promptLower.includes('dao')) {
-      return { type: 'dao', category: 'governance' };
-    } else if (promptLower.includes('trust') || promptLower.includes('verify')) {
-      return { type: 'trust', category: 'verification' };
-    } else {
-      return { type: 'general', category: 'utility' };
-    }
-  }
-
-  private async extractRequirements(prompt: string, intent: any): Promise<any> {
-    // Extract specific requirements from the prompt
-    const requirements = {
-      needsAuth: prompt.toLowerCase().includes('login') || prompt.toLowerCase().includes('user'),
-      needsDatabase: prompt.toLowerCase().includes('store') || prompt.toLowerCase().includes('data'),
-      needsPayments: prompt.toLowerCase().includes('pay') || prompt.toLowerCase().includes('token'),
-      needsExternalApi: prompt.toLowerCase().includes('api') || prompt.toLowerCase().includes('integrate'),
-      complexity: this.assessComplexity(prompt)
-    };
-    
-    return { ...intent, ...requirements };
-  }
-
-  private assessComplexity(prompt: string): 'simple' | 'medium' | 'complex' {
-    const wordCount = prompt.split(' ').length;
-    const hasMultipleFeatures = (prompt.match(/and|with|including/g) || []).length;
-    
-    if (wordCount < 10 && hasMultipleFeatures === 0) return 'simple';
-    if (wordCount < 20 && hasMultipleFeatures < 2) return 'medium';
-    return 'complex';
-  }
-
-  private async generateSpecification(requirements: any): Promise<DAppSpecification> {
-    // Generate detailed specification based on requirements
-    return {
-      name: this.generateProjectName(requirements),
-      description: this.generateDescription(requirements),
-      features: this.generateFeatures(requirements),
-      components: {
-        frontend: this.selectFrontendStack(requirements),
-        backend: this.selectBackendStack(requirements),
-        smartContracts: this.selectSmartContracts(requirements),
-        integrations: this.selectIntegrations(requirements)
-      },
-      architecture: {
-        type: requirements.type,
-        stack: ['typescript', 'nodejs', 'react', 'hardhat'],
-        deployment: ['neuroweb', 'ipfs', 'vercel']
-      },
-      // Add the requirement flags
-      needsAuth: requirements.needsAuth,
-      needsDatabase: requirements.needsDatabase,
-      needsPayments: requirements.needsPayments,
-      needsExternalApi: requirements.needsExternalApi
-    };
-  }
-  private generateProjectName(requirements: any): string {
-    const prefixes = ['Trust', 'DeFi', 'Web3', 'Crypto', 'Block'];
-    const suffixes = ['App', 'DApp', 'Protocol', 'System', 'Platform'];
-    const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-    const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-    
-    return `${randomPrefix}${randomSuffix}`;
-  }
-
-  private generateDescription(requirements: any): string {
-    return `A ${requirements.type} dApp for ${requirements.category} built with Aegis AI Builder`;
-  }
-
-  private generateFeatures(requirements: any): string[] {
-    const baseFeatures = ['User authentication', 'Blockchain integration', 'Web3 wallet connection'];
-    
-    if (requirements.type === 'defi') {
-      return [...baseFeatures, 'Token staking', 'Reward distribution', 'Smart contract integration'];
-    } else if (requirements.type === 'nft') {
-      return [...baseFeatures, 'NFT minting', 'Marketplace', 'Collection management'];
-    } else if (requirements.type === 'trust') {
-      return [...baseFeatures, 'Content verification', 'DKG integration', 'Trust scoring'];
+    // Check for generation keywords
+    if (promptLower.match(/\b(create|build|make|generate|build me|make me|create a|build a|make a)\b/)) {
+      return { type: 'generate' };
     }
     
-    return baseFeatures;
-  }
-
-  private selectFrontendStack(requirements: any): string[] {
-    return ['React', 'TypeScript', 'Tailwind CSS', 'Web3.js'];
-  }
-
-  private selectBackendStack(requirements: any): string[] {
-    return ['Node.js', 'Express', 'TypeScript', 'OriginTrail DKG'];
-  }
-
-  private selectSmartContracts(requirements: any): string[] {
-    if (requirements.type === 'defi') {
-      return ['StakingContract', 'TokenContract', 'RewardDistribution'];
-    } else if (requirements.type === 'nft') {
-      return ['NFTContract', 'MarketplaceContract'];
-    } else if (requirements.type === 'trust') {
-      return ['VerificationRegistry', 'ReputationSystem'];
+    // Check for modification keywords
+    if (promptLower.match(/\b(change|modify|update|add|remove|edit|fix|improve)\b/)) {
+      return { type: 'modify' };
     }
     
-    return ['BaseContract'];
+    // Check for question keywords
+    if (promptLower.match(/\b(what|how|why|when|where|can you|explain|tell me|show me)\b/) || promptLower.includes('?')) {
+      return { type: 'question' };
+    }
+    
+    // If there's existing conversation, assume continuation
+    if (history.length > 0) {
+      return { type: 'modify' };
+    }
+    
+    return { type: 'generate' };
   }
 
-  private selectIntegrations(requirements: any): string[] {
-    const integrations = ['OriginTrail DKG', 'NeuroWeb Blockchain'];
-    
-    if (requirements.needsPayments) {
-      integrations.push('Payment Gateway');
-    }
-    if (requirements.needsExternalApi) {
-      integrations.push('External APIs');
+  /**
+   * Build context from current prompt and conversation history
+   */
+  private buildContext(currentPrompt: string, history: ChatMessage[]): string {
+    if (history.length === 0) {
+      return currentPrompt;
     }
     
-    return integrations;
+    // Get recent conversation (last 5 exchanges)
+    const recentHistory = history.slice(-10);
+    const contextParts: string[] = [];
+    
+    // Add previous conversation
+    recentHistory.forEach(msg => {
+      if (msg.role === 'user') {
+        contextParts.push(`Previous requirement: ${msg.content}`);
+      }
+    });
+    
+    // Add current prompt
+    contextParts.push(`Current requirement: ${currentPrompt}`);
+    
+    return contextParts.join('\n\n');
+  }
+
+  /**
+   * Generate a conversational response about what was generated
+   */
+  private generateResponse(requirements: any, specification: any): string {
+    const dataModels = requirements.dataModels?.length || 0;
+    const operations = requirements.businessLogic?.operations?.length || 0;
+    const contracts = requirements.smartContracts?.length || 0;
+    const mcpTools = specification.mcpTools?.length || 0;
+    const x402Flows = specification.x402Flows?.length || 0;
+    
+    let response = `✅ I've generated your dApp! Here's what I created:\n\n`;
+    response += `📊 **Data Models**: ${dataModels} models\n`;
+    response += `⚙️ **Business Logic**: ${operations} operations\n`;
+    response += `📜 **Smart Contracts**: ${contracts} contracts\n`;
+    
+    if (mcpTools > 0) {
+      response += `🤖 **MCP Tools**: ${mcpTools} tools for AI agent interaction\n`;
+    }
+    
+    if (x402Flows > 0) {
+      response += `💳 **x402 Flows**: ${x402Flows} payment flows\n`;
+    }
+    
+    response += `\n🚀 Your dApp is ready! Check the Preview tab to see it.`;
+    
+    return response;
+  }
+
+  /**
+   * Answer user questions based on conversation context
+   */
+  private answerQuestion(prompt: string, history: ChatMessage[]): string {
+    const promptLower = prompt.toLowerCase();
+    
+    // Questions about DKG
+    if (promptLower.includes('dkg') || promptLower.includes('knowledge')) {
+      return "DKG (Decentralized Knowledge Graph) is OriginTrail's protocol for publishing and querying verifiable data. Your generated dApp includes DKG integration for storing and retrieving data on-chain.";
+    }
+    
+    // Questions about MCP
+    if (promptLower.includes('mcp') || promptLower.includes('model context')) {
+      return "MCP (Model Context Protocol) allows AI agents to interact with your dApp. I've generated MCP tools that let AI agents query your dApp's data and perform operations.";
+    }
+    
+    // Questions about x402
+    if (promptLower.includes('x402') || promptLower.includes('payment')) {
+      return "x402 is OriginTrail's payment protocol for premium data access. Your dApp includes x402 integration for handling payments and subscriptions.";
+    }
+    
+    // Questions about smart contracts
+    if (promptLower.includes('contract') || promptLower.includes('blockchain')) {
+      return "I've generated Solidity smart contracts for your dApp that will be deployed on NeuroWeb. These handle the core business logic like staking, voting, and rewards.";
+    }
+    
+    // Default response
+    return "I'm here to help you build dApps on OriginTrail! You can ask me to create a new dApp, modify an existing one, or ask questions about DKG, MCP, x402, or smart contracts. What would you like to do?";
   }
 }
